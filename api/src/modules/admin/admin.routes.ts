@@ -4,9 +4,12 @@ import { loginAdmin } from "./admin-auth.service.js";
 import { requireAdmin, requireOwnerAdmin } from "./require-admin.js";
 import { createSubAdmin, listAdmins, deleteAdmin } from "./admin-management.service.js";
 import { getNgnRate, setNgnRate } from "./settings.service.js";
+import { getUserCreditsReport } from "./user-credits.service.js";
 
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
-const createAdminSchema = z.object({ email: z.string().email(), password: z.string().min(12) });
+// Real strength check (length + character classes) lives in createSubAdmin — this
+// is just a cheap shape check before we bother calling it.
+const createAdminSchema = z.object({ email: z.string().email(), password: z.string().min(8) });
 const rateSchema = z.object({ rate: z.number().positive() });
 
 export async function adminRoutes(app: FastifyInstance) {
@@ -106,6 +109,22 @@ export async function adminRoutes(app: FastifyInstance) {
       } catch (err) {
         return reply.code(400).send({ error: (err as Error).message });
       }
+    },
+  );
+
+  app.get(
+    "/admin/users/credits",
+    {
+      preHandler: [requireAdmin, requireOwnerAdmin],
+      schema: {
+        tags: ["admin"],
+        summary: "Owner only: every user's deposit addresses and non-zero ledger balances",
+        security: [{ bearerAuth: [] }],
+      },
+    },
+    async (_req, reply) => {
+      const rows = await getUserCreditsReport();
+      return reply.send({ rows });
     },
   );
 

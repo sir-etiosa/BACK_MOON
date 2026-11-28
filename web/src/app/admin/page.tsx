@@ -29,9 +29,18 @@ import {
   type AdminAccount,
   type AdminCashoutRequest,
   type AssetExposureRow,
+  type UserCreditRow,
 } from "@/lib/admin-api";
 import { fromSmallestUnits } from "@/lib/units";
 import { cn } from "@/lib/utils";
+
+const ADMIN_PASSWORD_MIN_LENGTH = 8;
+const ADMIN_PASSWORD_COMPLEXITY = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/;
+const ADMIN_PASSWORD_HINT = "At least 8 characters, with uppercase, lowercase, a number, and a special character.";
+
+function isValidAdminPassword(password: string): boolean {
+  return password.length >= ADMIN_PASSWORD_MIN_LENGTH && ADMIN_PASSWORD_COMPLEXITY.test(password);
+}
 
 function ticketRef(id: string): string {
   return id.slice(0, 8).toUpperCase();
@@ -39,6 +48,10 @@ function ticketRef(id: string): string {
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function truncateAddress(address: string): string {
+  return address.length > 16 ? `${address.slice(0, 8)}…${address.slice(-6)}` : address;
 }
 
 export default function AdminDashboardPage() {
@@ -74,6 +87,9 @@ export default function AdminDashboardPage() {
   const [exposure, setExposure] = useState<AssetExposureRow[] | null>(null);
   const [exposureLoading, setExposureLoading] = useState(false);
 
+  const [credits, setCredits] = useState<UserCreditRow[] | null>(null);
+  const [creditsLoading, setCreditsLoading] = useState(false);
+
   async function loadExposure() {
     setExposureLoading(true);
     try {
@@ -83,6 +99,18 @@ export default function AdminDashboardPage() {
       toast.error(err instanceof AdminApiError ? err.message : "Couldn't load exposure.");
     } finally {
       setExposureLoading(false);
+    }
+  }
+
+  async function loadCredits() {
+    setCreditsLoading(true);
+    try {
+      const { rows } = await adminApi.getUserCredits();
+      setCredits(rows);
+    } catch (err) {
+      toast.error(err instanceof AdminApiError ? err.message : "Couldn't load user credits.");
+    } finally {
+      setCreditsLoading(false);
     }
   }
 
@@ -122,6 +150,7 @@ export default function AdminDashboardPage() {
         .then((r) => setAdmins(r.admins))
         .catch(handleAuthError);
       void Promise.resolve().then(() => loadExposure());
+      void Promise.resolve().then(() => loadCredits());
     }
   }, [router, isOwner]);
 
@@ -247,7 +276,7 @@ export default function AdminDashboardPage() {
 
   async function handleCreateSubAdmin(e: React.FormEvent) {
     e.preventDefault();
-    if (!newAdminEmail.trim() || newAdminPassword.length < 12) return;
+    if (!newAdminEmail.trim() || !isValidAdminPassword(newAdminPassword)) return;
     setAdminCreateLoading(true);
     try {
       await adminApi.createSubAdmin(newAdminEmail.trim(), newAdminPassword);
@@ -300,6 +329,7 @@ export default function AdminDashboardPage() {
           {isOwner && <TabsTrigger value="rate">Rate</TabsTrigger>}
           {isOwner && <TabsTrigger value="admins">Admins</TabsTrigger>}
           {isOwner && <TabsTrigger value="exposure">Exposure</TabsTrigger>}
+          {isOwner && <TabsTrigger value="credits">Credits</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="support" className="flex flex-col gap-2 pt-4">
@@ -510,14 +540,28 @@ export default function AdminDashboardPage() {
                 <Input
                   id="newAdminPassword"
                   type="password"
-                  minLength={12}
+                  minLength={ADMIN_PASSWORD_MIN_LENGTH}
                   value={newAdminPassword}
                   onChange={(e) => setNewAdminPassword(e.target.value)}
                   className="h-11"
                   required
                 />
+                <p
+                  className={cn(
+                    "text-xs",
+                    newAdminPassword && !isValidAdminPassword(newAdminPassword)
+                      ? "text-destructive"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {ADMIN_PASSWORD_HINT}
+                </p>
               </div>
-              <Button type="submit" disabled={adminCreateLoading} className="h-11 font-semibold">
+              <Button
+                type="submit"
+                disabled={adminCreateLoading || !isValidAdminPassword(newAdminPassword)}
+                className="h-11 font-semibold"
+              >
                 {adminCreateLoading ? "Creating..." : "Create sub-admin"}
               </Button>
             </form>
@@ -602,6 +646,85 @@ export default function AdminDashboardPage() {
                         </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </TabsContent>
+        )}
+
+        {isOwner && (
+          <TabsContent value="credits" className="flex flex-col gap-3 pt-4">
+            <div className="flex items-center justify-between">
+              <p className="text-muted-foreground text-xs">
+                Every customer&rsquo;s deposit addresses and current (non-zero) ledger balances, in one place.
+              </p>
+              <Button size="sm" variant="secondary" disabled={creditsLoading} onClick={loadCredits}>
+                {creditsLoading ? "Refreshing..." : "Refresh"}
+              </Button>
+            </div>
+            {credits === null ? (
+              <p className="text-muted-foreground text-sm">Loading...</p>
+            ) : credits.length === 0 ? (
+              <p className="text-muted-foreground text-sm">No users yet.</p>
+            ) : (
+              <div className="bg-card border-border overflow-x-auto rounded-2xl border">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-border border-b text-left">
+                      <th className="px-4 py-2.5 font-semibold">User</th>
+                      <th className="px-3 py-2.5 font-semibold">Addresses</th>
+                      <th className="px-4 py-2.5 font-semibold">Credits</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {credits.map((row, i) => (
+                      <tr key={row.userId} className={cn("align-top", i > 0 && "border-border border-t")}>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-foreground font-bold">{row.email}</span>
+                            <span className="text-muted-foreground text-[11px]">
+                              Joined {formatDate(row.createdAt)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          {row.addresses.length === 0 ? (
+                            <span className="text-muted-foreground text-xs">No addresses yet</span>
+                          ) : (
+                            <div className="flex flex-col gap-1.5">
+                              {row.addresses.map((a) => (
+                                <div key={a.chain} className="flex items-center gap-1.5">
+                                  <span className="label-eyebrow bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5">
+                                    {a.chain}
+                                  </span>
+                                  <code className="font-mono text-xs break-all" title={a.address}>
+                                    {truncateAddress(a.address)}
+                                  </code>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          {row.credits.length === 0 ? (
+                            <span className="text-muted-foreground text-xs">No credits yet</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {row.credits.map((c) => (
+                                <span
+                                  key={`${c.symbol}-${c.chain}`}
+                                  className="bg-primary/10 text-primary inline-flex items-baseline gap-1 rounded-full px-2.5 py-1 font-mono text-xs font-bold"
+                                >
+                                  {fromSmallestUnits(c.balanceMinor, c.decimals)} {c.symbol}
+                                  <span className="text-primary/60 text-[10px] font-normal">/{c.chain}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

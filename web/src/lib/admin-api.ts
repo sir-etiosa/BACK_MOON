@@ -129,6 +129,26 @@ export interface AssetExposureRow {
   gapMinor: string | null;
 }
 
+export interface UserCreditAddress {
+  chain: string;
+  address: string;
+}
+
+export interface UserCreditBalance {
+  symbol: string;
+  chain: string;
+  decimals: number;
+  balanceMinor: string;
+}
+
+export interface UserCreditRow {
+  userId: string;
+  email: string;
+  createdAt: string;
+  addresses: UserCreditAddress[];
+  credits: UserCreditBalance[];
+}
+
 export const adminApi = {
   login: async (email: string, password: string) => {
     const res = await request<{ accessToken: string; role: string }>("/admin/login", {
@@ -179,4 +199,5 @@ export const adminApi = {
       body: JSON.stringify({ notes }),
     }),
   getTreasuryExposure: () => request<{ rows: AssetExposureRow[] }>("/admin/treasury/exposure"),
+  getUserCredits: () => request<{ rows: UserCreditRow[] }>("/admin/users/credits"),
 };

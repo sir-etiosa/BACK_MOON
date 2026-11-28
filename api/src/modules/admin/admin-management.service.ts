@@ -1,9 +1,23 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../../db/prisma.js";
 
+const ADMIN_PASSWORD_MIN_LENGTH = 8;
+// At least one lowercase, one uppercase, one digit, one non-alphanumeric character.
+const ADMIN_PASSWORD_COMPLEXITY = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/;
+
+export function assertValidAdminPassword(password: string): void {
+  if (password.length < ADMIN_PASSWORD_MIN_LENGTH) {
+    throw new Error(`Password must be at least ${ADMIN_PASSWORD_MIN_LENGTH} characters`);
+  }
+  if (!ADMIN_PASSWORD_COMPLEXITY.test(password)) {
+    throw new Error("Password must include a lowercase letter, an uppercase letter, a number, and a special character");
+  }
+}
+
 /** Owner-only: create a sub-admin. Sub-admins are always "operator" — only the
  * owner role is allowed to set rates or create other admins. */
 export async function createSubAdmin(email: string, password: string) {
+  assertValidAdminPassword(password);
   const passwordHash = await bcrypt.hash(password, 10);
   return prisma.adminUser.create({
     data: { email: email.trim().toLowerCase(), passwordHash, role: "operator" },

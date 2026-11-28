@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../db/prisma.js";
+import { assertValidAdminPassword } from "../modules/admin/admin-management.service.js";
 
 // Usage: npm run create-admin -- admin@example.com "a-strong-password" [role]
 // Bootstrap admins default to "owner" (full privileges, incl. setting the cash-out
@@ -10,9 +11,7 @@ async function main() {
   if (!email || !password) {
     throw new Error('Usage: npm run create-admin -- "email" "password" [role]');
   }
-  if (password.length < 12) {
-    throw new Error("Use a longer password — this account can approve real withdrawals");
-  }
+  assertValidAdminPassword(password);
 
   const passwordHash = await bcrypt.hash(password, 10);
   const admin = await prisma.adminUser.upsert({
