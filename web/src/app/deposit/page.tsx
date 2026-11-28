@@ -33,6 +33,7 @@ const ASSETS = [
   { symbol: "USDT", dot: "bg-[#4ed9a4]", networks: ASSET_NETWORKS.USDT },
   { symbol: "USDC", dot: "bg-[#4ed9a4]", networks: ASSET_NETWORKS.USDC },
   { symbol: "ETH", dot: "bg-[#9d5cff]", networks: ASSET_NETWORKS.ETH },
+  { symbol: "SOL", dot: "bg-[#4ed9a4]", networks: ASSET_NETWORKS.SOL },
   { symbol: "BTC", dot: "bg-[#ffd24a]", networks: ASSET_NETWORKS.BTC },
   { symbol: "LTC", dot: "bg-[#a69cc4]", networks: ASSET_NETWORKS.LTC },
 ] as const;
