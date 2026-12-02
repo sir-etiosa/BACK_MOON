@@ -1,0 +1,33 @@
+[Unit]
+Description=MoonXch Monero view-only wallet-rpc (localhost only, cannot spend)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Set this to the user that owns /opt/monero-cli
+User=root
+WorkingDirectory=/opt/monero-cli
+# RPC_LOGIN=user:pass and DAEMON_ADDRESS=host:port live in this file (mode 600, root-owned)
+# — keeps credentials out of the unit file itself, same pattern as moon-xch-watcher.service.
+EnvironmentFile=/opt/monero-cli/.env
+# --rpc-bind-ip 127.0.0.1 means this is NEVER reachable off the VPS — only the
+# moon-xch-watcher service (also on this box) ever calls it. No firewall rule needed.
+# --daemon-address points at a remote node (see monero.fail for current options) —
+# swap to --trusted-daemon + a local monerod later if you want to stop trusting one.
+ExecStart=/opt/monero-cli/monero-wallet-rpc \
+  --rpc-bind-ip 127.0.0.1 --rpc-bind-port 18082 \
+  --wallet-file /opt/monero-cli/wallets/moonxch-view \
+  --password-file /opt/monero-cli/wallet-password.txt \
+  --daemon-address ${DAEMON_ADDRESS} \
+  --rpc-login ${RPC_LOGIN} \
+  --log-file /opt/monero-cli/wallet-rpc.log
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

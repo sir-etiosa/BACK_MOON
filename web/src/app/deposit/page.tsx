@@ -36,6 +36,7 @@ const ASSETS = [
   { symbol: "SOL", dot: "bg-[#4ed9a4]", networks: ASSET_NETWORKS.SOL },
   { symbol: "BTC", dot: "bg-[#ffd24a]", networks: ASSET_NETWORKS.BTC },
   { symbol: "LTC", dot: "bg-[#a69cc4]", networks: ASSET_NETWORKS.LTC },
+  { symbol: "XMR", dot: "bg-[#f2705f]", networks: ASSET_NETWORKS.XMR },
 ] as const;
 
 export default function DepositPage() {

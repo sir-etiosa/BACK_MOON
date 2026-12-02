@@ -6,8 +6,6 @@ import {
   deriveBtcAddress,
   deriveLtcAddress,
 } from "../../chains/address-derivation.js";
-import { moneroWalletRpcCall } from "../../chains/monero-wallet-rpc.js";
-
 const XPUB_DERIVERS: Record<string, (xpub: string, index: number) => string> = {
   evm: deriveEvmAddress,
   tron: deriveTronAddress,
@@ -50,30 +48,11 @@ async function issueXpubAddress(userId: string, chain: string) {
 }
 
 /**
- * Monero: not BIP32 at all — a live view-only wallet-rpc mints real subaddresses on
- * demand, unlimited, one per user, no pre-generation or pool needed (unlike Solana).
- * The spend key never comes near this server — wallet-rpc only ever holds the view
- * key, which can see funds but never move them.
- */
-async function issueMoneroAddress(userId: string) {
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.userAddress.findUnique({ where: { userId_chain: { userId, chain: "monero" } } });
-    if (existing) return existing;
-
-    const result = await moneroWalletRpcCall<{ address: string; address_index: number }>("create_address", {
-      account_index: 0,
-      label: `user:${userId}`,
-    });
-
-    return tx.userAddress.create({
-      data: { userId, chain: "monero", derivationIndex: result.address_index, address: result.address },
-    });
-  });
-}
-
-/**
  * Pool-based: Solana (ed25519 can't do public-only derivation, so addresses are
- * pre-generated offline in batches and imported — see offline-derive-solana-addresses.ts).
+ * pre-generated offline in batches and imported — see offline-derive-solana-addresses.ts)
+ * and Monero (subaddresses are derived offline from the account's spend key via the
+ * Scriptable script, so the API/watcher never needs the spend key — only the resulting
+ * view-only wallet-rpc instance, which the VPS watcher talks to over localhost).
  */
 async function issuePoolAddress(userId: string, chain: string) {
   return prisma.$transaction(async (tx) => {
@@ -105,7 +84,7 @@ async function issuePoolAddress(userId: string, chain: string) {
   });
 }
 
-const POOL_CHAINS = new Set(["solana"]);
+const POOL_CHAINS = new Set(["solana", "monero"]);
 
 /**
  * Inventory + allotment check for pool-based chains. `assigned` comes from
@@ -147,7 +126,6 @@ export async function lookupPoolAddress(address: string) {
 }
 
 export async function issueAddress(userId: string, chain: string) {
-  if (chain === "monero") return issueMoneroAddress(userId);
   if (POOL_CHAINS.has(chain)) return issuePoolAddress(userId, chain);
   return issueXpubAddress(userId, chain);
 }
