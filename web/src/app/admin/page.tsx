@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { LogOut, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -537,9 +538,8 @@ export default function AdminDashboardPage() {
               </div>
               <div className="flex flex-col gap-1">
                 <Label htmlFor="newAdminPassword">Password</Label>
-                <Input
+                <PasswordInput
                   id="newAdminPassword"
-                  type="password"
                   minLength={ADMIN_PASSWORD_MIN_LENGTH}
                   value={newAdminPassword}
                   onChange={(e) => setNewAdminPassword(e.target.value)}

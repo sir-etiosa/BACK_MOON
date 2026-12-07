@@ -6,6 +6,7 @@ import Image from "next/image";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import confetti from "canvas-confetti";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -356,8 +357,7 @@ export default function LoginPage() {
                 Forgot password?
               </button>
             </div>
-            <Input
-              type="password"
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="h-11"
@@ -423,8 +423,7 @@ export default function LoginPage() {
                 Not you?
               </button>
             </div>
-            <Input
-              type="password"
+            <PasswordInput
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -486,8 +485,7 @@ export default function LoginPage() {
         {step === "set-password" && (
           <form onSubmit={handleSetPasswordSubmit} className="flex flex-col gap-3">
             <span className="label-eyebrow">New password</span>
-            <Input
-              type="password"
+            <PasswordInput
               placeholder="At least 8 characters"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -497,8 +495,7 @@ export default function LoginPage() {
               className="h-11"
             />
             <span className="label-eyebrow mt-1">Confirm password</span>
-            <Input
-              type="password"
+            <PasswordInput
               placeholder="Re-enter your password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
