@@ -59,24 +59,31 @@ async function issuePoolAddress(userId: string, chain: string) {
     const existing = await tx.userAddress.findUnique({ where: { userId_chain: { userId, chain } } });
     if (existing) return existing;
 
-    const claimed = await tx.$queryRaw<{ id: string; address: string }[]>`
+    const claimed = await tx.$queryRaw<{ id: string; address: string; address_index: number | null }[]>`
       UPDATE address_pool SET assigned_user_id = ${userId}, assigned_at = now()
       WHERE id = (
         SELECT id FROM address_pool
         WHERE chain = ${chain} AND assigned_user_id IS NULL
         LIMIT 1 FOR UPDATE SKIP LOCKED
       )
-      RETURNING id, address
+      RETURNING id, address, address_index
     `;
     const row = claimed[0];
     if (!row) {
       throw new Error(`${chain} address pool is exhausted — run the pre-generation script to top it up`);
     }
 
-    const rows = await tx.$queryRaw<{ next_index: number }[]>`
-      UPDATE chain_configs SET next_index = next_index + 1 WHERE chain = ${chain} RETURNING next_index
-    `;
-    const index = rows[0].next_index - 1;
+    // Chains whose watcher looks up transfers by index, not address (Monero), imported
+    // their pool rows with a real address_index attached — use it as-is. Chains that
+    // only ever watch by address string (Solana) imported with address_index null, so
+    // derivationIndex here is just a bookkeeping counter, never looked up by value.
+    let index = row.address_index;
+    if (index === null) {
+      const rows = await tx.$queryRaw<{ next_index: number }[]>`
+        UPDATE chain_configs SET next_index = next_index + 1 WHERE chain = ${chain} RETURNING next_index
+      `;
+      index = rows[0].next_index - 1;
+    }
 
     return tx.userAddress.create({
       data: { userId, chain, derivationIndex: index, address: row.address },

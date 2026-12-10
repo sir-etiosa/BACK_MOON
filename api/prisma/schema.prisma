@@ -169,6 +169,10 @@ model AddressPool {
   id             String    @id @default(uuid())
   chain          String
   address        String    @unique
+  // Only set for chains where the watcher must look up by index, not address (Monero
+  // subaddresses — monero-wallet-rpc's get_transfers takes subaddr_indices, not an
+  // address string). Null for chains like Solana where address alone is enough.
+  addressIndex   Int?      @map("address_index")
   assignedUserId String?   @map("assigned_user_id")
   assignedAt     DateTime? @map("assigned_at")
   createdAt      DateTime  @default(now()) @map("created_at")
